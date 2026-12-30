@@ -46,7 +46,7 @@ NETWORKS = {
         "magic": bytes.fromhex("fa1af9bf"),
         "port": 18233,
         "seeders": ["dnsseed.testnet.z.cash", "testnet.seeder.zfnd.org"],
-        "protocol": 170180,
+        "protocol": 170210,
     },
     "mainnet": {
         "magic": bytes.fromhex("24e92764"),
@@ -58,22 +58,13 @@ NETWORKS = {
             "mainnet.seeder.shieldedinfra.net",
             "seeder.zec.rocks",
         ],
-        "protocol": 170190,
+        "protocol": 170210,
     },
 }
-# Each network announces ZIP 259's MIN_NETWORK_PROTOCOL_VERSION for NU7 ("protocol" above): 170180 on Testnet,
-# 170190 on Mainnet, where peers disconnect lower versions once NU7 activates (Zebra 7.0.0,
-# zebra-network/src/protocol/external/types.rs `min_specified_for_upgrade`). Zebra 7.0.0 itself advertises
-# CURRENT_NETWORK_PROTOCOL_VERSION = 170190 on both networks (zebra-network/src/constants.rs).
-HEADER_PREFIX_LEN = 140
-SOLUTION_LEN = 1344
-HEADER_LEN = HEADER_PREFIX_LEN + 3 + SOLUTION_LEN  # 1487
-# The protocol's largest message (2 MiB); a `headers` reply of 160 headers is about 238 KB.
-MAX_MESSAGE = 2 * 1024 * 1024
-# Seconds: any single wait on a peer, its handshake, and its answer to `getheaders`.
-PEER_TIMEOUT = 20
-HANDSHAKE_DEADLINE = 30
-HEADERS_DEADLINE = 60
+# Each network announces Zebra 8.0's CURRENT_NETWORK_PROTOCOL_VERSION, 170210 (zebra-network/src/constants.rs at
+# v8.0.0), which is at least ZIP 280's MIN_NETWORK_PROTOCOL_VERSION for NU8 (170200 on Testnet, 170210 on Mainnet).
+# Since NU8 activated (Testnet 4,726,000; Mainnet 3,685,000) peers drop the NU7-era versions 170180 / 170190: on
+# 18 December 2026 every Testnet peer closed the connection at 170180, and a Zebra 8.0.1 peer served headers at 170210.
 
 
 def printable(text: str) -> str:

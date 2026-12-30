@@ -297,7 +297,12 @@ pub async fn locate(
         let (raw, _) = lwd::raw_transaction(client, &TxId::from_bytes(*t)).await?;
         let tx = Transaction::read(&raw[..], branch).context("a transaction of block T does not parse")?;
         ensure!(tx.txid().as_ref() == t, "the server sent another transaction than one of block T's");
-        tip_auth_commitments.push(tx.auth_commitment().as_bytes().try_into()?);
+        tip_auth_commitments.push(
+            tx.auth_commitment(&())
+                .map_err(|e| anyhow!("auth commitment of block T: {e:?}"))?
+                .as_bytes()
+                .try_into()?,
+        );
     }
 
     let mut raw = loaded.raw;

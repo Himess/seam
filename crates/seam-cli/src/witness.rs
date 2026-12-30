@@ -9,7 +9,7 @@ use seam_chain::{
     history::{display_hash, sha256d},
     locate::{self, DataFiles, Progress},
     lwd, p2p,
-    witness::{Opening, find_payments, from_opening, ufvk_fvk},
+    witness::{Opening, find_payments, find_payments_with_ivk, from_opening, ufvk_fvk, uivk_ivk},
 };
 use zcash_protocol::TxId;
 
@@ -24,11 +24,14 @@ pub struct WitnessArgs {
     #[arg(long)]
     txid_file: Option<PathBuf>,
     /// A JSON file with the payer's opening of the payment note: {action_index, receiver (hex), value, rseed (hex)}.
-    #[arg(long, required_unless_present = "ufvk_file", conflicts_with = "ufvk_file")]
+    #[arg(long, required_unless_present_any = ["ufvk_file", "uivk_file"], conflicts_with_all = ["ufvk_file", "uivk_file"])]
     opening: Option<PathBuf>,
     /// A file with the receiver's unified full viewing key: the note is found by trial decryption on this machine.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "uivk_file")]
     ufvk_file: Option<PathBuf>,
+    /// A file with the order's unified incoming viewing key (ZIP 316 UIVK): allows payer-side trial decryption.
+    #[arg(long)]
+    uivk_file: Option<PathBuf>,
     /// A file with the receiver commitment's 32-byte salt, in hex.
     #[arg(long)]
     salt_file: PathBuf,
@@ -61,27 +64,29 @@ pub struct WitnessArgs {
 enum Source {
     Opening(Opening),
     ViewingKey(orchard::keys::FullViewingKey),
+    IncomingViewingKey(orchard::keys::IncomingViewingKey),
 }
 
 pub async fn run(args: WitnessArgs) -> Result<()> {
     let network = crate::network(args.network.as_deref())?;
     crate::ensure_new(&[args.out.as_path()])?;
     let salt = parse_ref(&read_secret_text(&args.salt_file)?).context("the salt file: 64 hex digits")?;
-    let source = match (&args.opening, &args.ufvk_file) {
+    let source = match (&args.opening, &args.ufvk_file, &args.uivk_file) {
         // serde_json's message can quote the file's text: only its position is reported.
-        (Some(path), None) => Source::Opening(serde_json::from_str(&read_secret_text(path)?).map_err(|e| {
+        (Some(path), None, None) => Source::Opening(serde_json::from_str(&read_secret_text(path)?).map_err(|e| {
             anyhow!(
                 "the opening file is not {{action_index, receiver, value, rseed}} (line {}, column {})",
                 e.line(),
                 e.column()
             )
         })?),
-        (None, Some(path)) => Source::ViewingKey(ufvk_fvk(network, &read_secret_text(path)?)?),
-        _ => bail!("give one of --opening and --ufvk-file"),
+        (None, Some(path), None) => Source::ViewingKey(ufvk_fvk(network, &read_secret_text(path)?)?),
+        (None, None, Some(path)) => Source::IncomingViewingKey(uivk_ivk(network, &read_secret_text(path)?)?),
+        _ => bail!("give one of --opening, --ufvk-file, or --uivk-file"),
     };
     let recorded = match &source {
         Source::Opening(o) => o.txid.clone(),
-        Source::ViewingKey(_) => None,
+        Source::ViewingKey(_) | Source::IncomingViewingKey(_) => None,
     };
     let parse = |id: &str| TxId::from_hex(id.trim()).context("a txid: 64 hex digits, as block explorers show it");
     let given = match (&args.txid, &args.txid_file) {
@@ -128,6 +133,20 @@ pub async fn run(args: WitnessArgs) -> Result<()> {
                 [one] => one.opening.clone(),
                 more => bail!(
                     "the viewing key finds {} payments in the transaction: name one with --payment-ref",
+                    more.len()
+                ),
+            }
+        }
+        Source::IncomingViewingKey(ivk) => {
+            let found: Vec<_> = find_payments_with_ivk(&at.transaction()?, &ivk)?
+                .into_iter()
+                .filter(|f| payment_ref.is_none_or(|r| f.payment_ref == r))
+                .collect();
+            match found.as_slice() {
+                [] => bail!("the incoming viewing key finds no payment with a Seam memo in the transaction"),
+                [one] => one.opening.clone(),
+                more => bail!(
+                    "the incoming viewing key finds {} payments in the transaction: name one with --payment-ref",
                     more.len()
                 ),
             }

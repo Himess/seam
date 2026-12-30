@@ -5,9 +5,13 @@
 # together with the guest, and never the line of a guest a deployed verifier pins: a retired guest moves to the list
 # below, commented out, with what pins it.
 #
-# risc0 3.1.0, RISC Zero's guest builder r0.1.97.0 (built 2026-11-12):
-payment-test    0x41dca8ebd1d5a745ba94784c47dd441ad6dc559f75c2eb21897e5c291365745a  7459771e24e9ccc7b9668cc365cd251d9d7def4e9b9aa97944b3387e26196520
-payment-masked-test    0x482f76d7fcb1a66943e01e7e68eb00215b66d342f7a77cfe49ba499538e1bc7f  6eb1b7a1faa624d742929b8c352723bd386c114cd31d5694bf0531f6ad94ef6d
+# risc0 3.1.0, NU8 (0x42E13092, zcash_primitives 0.32.1 / orchard 0.17.0, local r0.1.97.0, built 2026-12-19):
+payment-test    0xf3ccc7f740d8c8b609b05414444e50092004fe29ba25296b85d8c19c90dd6c7d  5d875844bc81f43faa9c54714376a00a4f5204c4a73efb5e668125f0f90e0458
+payment-masked-test    0x738bfeaebe350b2ab29d96fe0b3d7f2176b573f65bfd338bc3fe46f42a98de1e  ebea854e138e59c0b4a725d4a7452fe55adbacb29cb108567dde69d0b87f12db
+#
+# Previous pre-NU8 risc0 3.1.0, RISC Zero's guest builder r0.1.97.0 (built 2026-11-12):
+#   payment-test    0x41dca8ebd1d5a745ba94784c47dd441ad6dc559f75c2eb21897e5c291365745a  7459771e24e9ccc7b9668cc365cd251d9d7def4e9b9aa97944b3387e26196520
+#   payment-masked-test    0x482f76d7fcb1a66943e01e7e68eb00215b66d342f7a77cfe49ba499538e1bc7f  6eb1b7a1faa624d742929b8c352723bd386c114cd31d5694bf0531f6ad94ef6d
 payment-main    0x85bada3e46f3e2125c0af70f588261be4e96bc9b226448581205610723c58d06  d94dfafa8056af6ba6b92d6b302c188abfc5ed3828d0aa6ed7389a6092a9c8ca
 payment-masked-main    0x6ab49d264f6e290d2be9a06fc25c5c2d72d14e746ebb503826efb48e5a493df1  33f43629a5278e31b8da5800ce9e656cf10373182c68d8abf82e5ad80408c1e5
 #

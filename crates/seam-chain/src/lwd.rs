@@ -34,14 +34,14 @@ pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// Longest wait for the next message of a streamed answer.
 pub const STREAM_MESSAGE_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Pool types to request: with all four, a compact block lists every transaction of its block (with only the
-/// shielded ones, transparent-only transactions such as most coinbases are left out, and neither the txid tree nor
-/// the auth data tree could be rebuilt).
-pub const ALL_POOLS: [service::PoolType; 4] = [
+/// Pool types to request: with all five (including NU8's PQ_TRANSPARENT), a compact block lists every
+/// transaction of its block so neither the txid tree nor the auth data tree misses any transaction.
+pub const ALL_POOLS: [service::PoolType; 5] = [
     service::PoolType::Transparent,
     service::PoolType::Sapling,
     service::PoolType::Orchard,
     service::PoolType::Ironwood,
+    service::PoolType::PqTransparent,
 ];
 
 /// Connects to a light wallet server, e.g. `https://testnet.zec.rocks:443`.

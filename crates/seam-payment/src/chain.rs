@@ -15,6 +15,8 @@ use crate::Error;
 pub const NU6_3_BRANCH_ID: u32 = 0x37A5_165B;
 /// Consensus branch ID of NU7 (ZIP 259).
 pub const NU7_BRANCH_ID: u32 = 0x7719_0AD9;
+/// Consensus branch ID of NU8 (ZIP 280).
+pub const NU8_BRANCH_ID: u32 = 0x42E1_3092;
 /// Serialized post-NU5 block header.
 pub const HEADER_LENGTH: usize = 1487;
 
@@ -36,16 +38,16 @@ impl Network {
     }
 }
 
-/// Testnet: the NU7 epoch (activated at 4,465,026).
+/// Testnet: the NU7 (4,465,026) and NU8 (4,726,000) epochs.
 pub const TESTNET: Network = Network {
     name: "test",
-    branch_ids: &[NU7_BRANCH_ID],
+    branch_ids: &[NU7_BRANCH_ID, NU8_BRANCH_ID],
 };
 
-/// Mainnet: the Ironwood pool exists since NU6.3 (3,428,143); NU7 follows at 3,543,405 (ZIP 259).
+/// Mainnet: the Ironwood pool exists since NU6.3 (3,428,143); NU7 follows at 3,543,405 and NU8 at 3,685,000.
 pub const MAINNET: Network = Network {
     name: "main",
-    branch_ids: &[NU6_3_BRANCH_ID, NU7_BRANCH_ID],
+    branch_ids: &[NU6_3_BRANCH_ID, NU7_BRANCH_ID, NU8_BRANCH_ID],
 };
 
 /// The network this build proves on: Testnet, or Mainnet with the cargo feature `mainnet`.
@@ -104,17 +106,31 @@ pub fn block_commitments(history_root: &[u8; 32], auth_data_root: &[u8; 32]) -> 
     blake2b_256(b"ZcashBlockCommit", &[history_root, auth_data_root, &[0u8; 32]])
 }
 
-/// The Ironwood-only rule on network `net`: a v6 transaction of an allowed epoch whose only bundle is an Ironwood one
-/// with outputs enabled; no transparent, Sapling or Orchard-pool bundle, even an empty one. (Zecured's deposit rule
-/// D5, `check_deposit_transaction_on`.)
+/// The Ironwood-only rule on network `net`: a v6 (or v7 in NU8) transaction of an allowed epoch whose only payment
+/// bundle is an Ironwood one with outputs enabled; no transparent, coinbase, Sprout, Sapling, Orchard or unknown
+/// bundle, even an empty one.
 pub fn check_payment_transaction_on(net: &Network, tx: &TransactionData<Authorized>) -> Result<(), Error> {
-    if !matches!(tx.version(), TxVersion::V6) {
-        return Err(Error::NotV6);
-    }
-    if !net.allows(u32::from(tx.consensus_branch_id())) {
+    let branch_id = u32::from(tx.consensus_branch_id());
+    if !net.allows(branch_id) {
         return Err(Error::WrongEpoch);
     }
-    if tx.transparent_bundle().is_some() || tx.sapling_bundle().is_some() || tx.orchard_bundle().is_some() {
+    match tx.version() {
+        TxVersion::V6 => {}
+        TxVersion::V7 if branch_id == NU8_BRANCH_ID => {
+            if tx.check_v7_consensus_rules().is_err() {
+                return Err(Error::Transaction);
+            }
+            if !tx.uninterpreted_bundles().is_empty() || tx.coinbase_bundle().is_some() {
+                return Err(Error::NotIronwoodOnly);
+            }
+        }
+        _ => return Err(Error::NotV6),
+    }
+    if tx.transparent_bundle().is_some()
+        || tx.sprout_bundle().is_some()
+        || tx.sapling_bundle().is_some()
+        || tx.orchard_bundle().is_some()
+    {
         return Err(Error::NotIronwoodOnly);
     }
     let bundle = tx.ironwood_bundle().ok_or(Error::NotIronwoodOnly)?;
