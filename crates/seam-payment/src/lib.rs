@@ -47,8 +47,9 @@ pub mod k4;
 pub mod masked;
 
 pub use chain::{
-    HEADER_LENGTH, Included, Inclusion, MAINNET, MmrStep, NETWORK, NU6_3_BRANCH_ID, NU7_BRANCH_ID, Network, TESTNET,
-    block_commitments, check_inclusion, check_payment_transaction_on, keccak256, sha256d, txid_path_root,
+    HEADER_LENGTH, Included, Inclusion, MAINNET, MmrStep, NETWORK, NU6_3_BRANCH_ID, NU7_BRANCH_ID, NU8_BRANCH_ID,
+    Network, TESTNET, block_commitments, check_inclusion, check_payment_transaction_on, keccak256, sha256d,
+    txid_path_root,
 };
 
 /// The first word of every payment journal: its version.
@@ -396,8 +397,8 @@ mod tests {
 
     #[test]
     fn the_networks_and_their_epochs() {
-        assert_eq!(TESTNET.branch_ids, &[NU7_BRANCH_ID]);
-        assert_eq!(MAINNET.branch_ids, &[NU6_3_BRANCH_ID, NU7_BRANCH_ID]);
+        assert_eq!(TESTNET.branch_ids, &[NU7_BRANCH_ID, NU8_BRANCH_ID]);
+        assert_eq!(MAINNET.branch_ids, &[NU6_3_BRANCH_ID, NU7_BRANCH_ID, NU8_BRANCH_ID]);
         #[cfg(not(feature = "mainnet"))]
         assert_eq!(NETWORK, TESTNET);
         #[cfg(feature = "mainnet")]

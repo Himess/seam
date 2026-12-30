@@ -32,6 +32,7 @@ mod mask;
 mod memo;
 mod mined;
 mod pay;
+mod verify;
 mod witness;
 #[cfg(feature = "zkvm")]
 mod zkvm;
@@ -66,6 +67,8 @@ enum Command {
     /// Whether a payment is mined, and at which height, as JSON, for the transaction an opening or a txid file names.
     /// Never prints the txid.
     Mined(mined::MinedArgs),
+    /// Verifies a PaymentWitness natively with the exact same Rust statement used by the zkVM guest, outputting JSON.
+    VerifyWitness(verify::VerifyWitnessArgs),
     #[cfg(feature = "zkvm")]
     #[command(flatten)]
     Zkvm(zkvm::ZkvmCommand),
@@ -168,6 +171,7 @@ fn run(cli: Cli) -> Result<()> {
             .block_on(mined::run(args)),
         Command::Pay(args) => pay::run(args),
         Command::Mask(args) => mask::run(args),
+        Command::VerifyWitness(args) => verify::run(args),
         // Outside any async runtime: RISC Zero's provers may start their own.
         #[cfg(feature = "zkvm")]
         Command::Zkvm(command) => zkvm::run(command),

@@ -11,17 +11,17 @@ publish = false
 [dependencies]
 seam-payment = { path = "../seam-payment" }
 zcash_history = "0.6"
-zcash_protocol = "=0.11.0-pre.0"
-zcash_primitives = { version = "=0.31.0-pre.1", default-features = false }
-orchard = { version = "0.16", default-features = false, features = ["std"] }
-sapling = { package = "sapling-crypto", version = "0.9", default-features = false }
+zcash_protocol = "0.12.1"
+zcash_primitives = { version = "0.32.1", default-features = false }
+orchard = { version = "0.17", default-features = false, features = ["std"] }
+sapling = { package = "sapling-crypto", version = "0.10", default-features = false }
 incrementalmerkletree = { version = "0.9", features = ["legacy-api"] }
 zcash_note_encryption = "0.5"
 # `UnifiedFullViewingKey::from_orchard_fvk`, which encodes a disposable wallet's UFVK (`witness::fvk_ufvk`), is behind
 # `unstable-frost`, which gates that function alone.
-zcash_keys = { version = "=0.17.0-pre.1", default-features = false, features = ["std", "orchard", "unstable-frost"] }
+zcash_keys = { version = "0.18.1", default-features = false, features = ["std", "orchard", "unstable-frost"] }
 # The light wallet server's gRPC client and compact formats, as Zecured's zcash-ops used them.
-zcash_client_backend = { version = "=0.25.0-pre.1", default-features = false, features = [
+zcash_client_backend = { version = "0.26.0", default-features = false, features = [
     "orchard",
     "lightwalletd-tonic",
     "lightwalletd-tonic-transport",
@@ -30,7 +30,7 @@ zcash_client_backend = { version = "=0.25.0-pre.1", default-features = false, fe
 tonic = { version = "0.14", default-features = false, features = ["transport", "tls-ring", "tls-webpki-roots"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 # A payment: the PCZT roles from building to extraction, as Zecured's zcash-ops used them, with their RNG.
-pczt = { version = "=0.10.0-pre.1", default-features = false, features = [
+pczt = { version = "0.11.0", default-features = false, features = [
     "std",
     "orchard",
     "zcp-builder",

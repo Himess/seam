@@ -42,7 +42,7 @@ pub fn network_params(network: ZcashNetwork) -> NetworkParams {
             magic: [0xfa, 0x1a, 0xf9, 0xbf],
             port: 18_233,
             seeders: &["dnsseed.testnet.z.cash", "testnet.seeder.zfnd.org"],
-            protocol_version: 170_180,
+            protocol_version: 170_200,
         },
         ZcashNetwork::Mainnet => NetworkParams {
             magic: [0x24, 0xe9, 0x27, 0x64],
@@ -54,7 +54,7 @@ pub fn network_params(network: ZcashNetwork) -> NetworkParams {
                 "mainnet.seeder.shieldedinfra.net",
                 "seeder.zec.rocks",
             ],
-            protocol_version: 170_190,
+            protocol_version: 170_210,
         },
     }
 }
@@ -312,8 +312,8 @@ mod tests {
     fn each_network_announces_its_protocol_version() {
         let addr: SocketAddr = "127.0.0.1:18233".parse().unwrap();
         for (network, version, magic) in [
-            (ZcashNetwork::Testnet, 170_180i32, [0xfa, 0x1a, 0xf9, 0xbf]),
-            (ZcashNetwork::Mainnet, 170_190, [0x24, 0xe9, 0x27, 0x64]),
+            (ZcashNetwork::Testnet, 170_200i32, [0xfa, 0x1a, 0xf9, 0xbf]),
+            (ZcashNetwork::Mainnet, 170_210, [0x24, 0xe9, 0x27, 0x64]),
         ] {
             let v = version_payload(network, addr, 1_700_000_000, 7);
             assert_eq!(&v[..4], &version.to_le_bytes());

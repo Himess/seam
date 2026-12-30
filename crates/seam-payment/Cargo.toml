@@ -9,9 +9,9 @@ publish = false
 # Explicit versions (no workspace inheritance): the zkVM guest builds this crate in its own workspace. They are the
 # versions Zecured's payment statement was built and proven with.
 [dependencies]
-orchard = { version = "0.16", default-features = false, features = ["std"] }
-zcash_primitives = { version = "=0.31.0-pre.1", default-features = false }
-zcash_protocol = "=0.11.0-pre.0"
+orchard = { version = "0.17", default-features = false, features = ["std"] }
+zcash_primitives = { version = "0.32.1", default-features = false }
+zcash_protocol = "0.12.1"
 zcash_note_encryption = "0.5"
 zcash_history = "0.6"
 blake2b_simd = { version = "1", default-features = false }

@@ -9,12 +9,12 @@
 
 use anyhow::{Context, Result, anyhow};
 use orchard::{
-    keys::{FullViewingKey, Scope},
+    keys::{FullViewingKey, IncomingViewingKey, Scope},
     note_encryption::IronwoodDomain,
 };
 use seam_payment::{PaymentJournal, PaymentWitness, memo_payment_ref, receiver_commitment, verify_on};
 use serde::{Deserialize, Serialize};
-use zcash_keys::keys::UnifiedFullViewingKey;
+use zcash_keys::keys::{UnifiedFullViewingKey, UnifiedIncomingViewingKey};
 use zcash_note_encryption::try_note_decryption;
 use zcash_primitives::transaction::Transaction;
 
@@ -90,15 +90,14 @@ pub struct Found {
     pub payment_ref: [u8; 32],
 }
 
-/// The payments to `fvk` in transaction `tx`: the notes of its Ironwood actions that `fvk`'s external incoming
-/// viewing key decrypts (trial decryption, here) and whose memo names a payment reference (`seam1:` and 64 lowercase
-/// hex digits), in action order.
-pub fn find_payments(tx: &Transaction, fvk: &FullViewingKey) -> Result<Vec<Found>> {
-    let ivk = fvk.to_ivk(Scope::External).prepare();
+/// The payments to `ivk` in transaction `tx`: the notes of its Ironwood actions that `ivk` decrypts
+/// and whose memo names a payment reference (`seam1:` and 64 lowercase hex digits), in action order.
+pub fn find_payments_with_ivk(tx: &Transaction, ivk: &IncomingViewingKey) -> Result<Vec<Found>> {
+    let prepared = ivk.prepare();
     let bundle = tx.ironwood_bundle().context("the transaction has no Ironwood bundle")?;
     let mut out = vec![];
     for (i, action) in bundle.actions().iter().enumerate() {
-        let Some((note, _, memo)) = try_note_decryption(&IronwoodDomain::for_action(action), &ivk, action) else {
+        let Some((note, _, memo)) = try_note_decryption(&IronwoodDomain::for_action(action), &prepared, action) else {
             continue;
         };
         if let Some(payment_ref) = memo_payment_ref(&memo) {
@@ -115,6 +114,21 @@ pub fn find_payments(tx: &Transaction, fvk: &FullViewingKey) -> Result<Vec<Found
         }
     }
     Ok(out)
+}
+
+/// The payments to `fvk` in transaction `tx`: delegates to [`find_payments_with_ivk`] with external scope.
+pub fn find_payments(tx: &Transaction, fvk: &FullViewingKey) -> Result<Vec<Found>> {
+    find_payments_with_ivk(tx, &fvk.to_ivk(Scope::External))
+}
+
+/// The Orchard-protocol incoming viewing key of a UIVK of Zcash `network`: after NU6.3 it views the Ironwood pool.
+pub fn uivk_ivk(network: ZcashNetwork, uivk: &str) -> Result<IncomingViewingKey> {
+    UnifiedIncomingViewingKey::decode(&network.params(), uivk.trim())
+        .map_err(|e| anyhow!("not a unified incoming viewing key of Zcash {network}: {e}"))?
+        .orchard()
+        .as_ref()
+        .cloned()
+        .context("the incoming viewing key has no Orchard-protocol (Ironwood) key")
 }
 
 /// The UFVK of Zcash `network` holding the Orchard-protocol full viewing key `fvk` alone: what [`ufvk_fvk`] reads.

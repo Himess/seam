@@ -22,7 +22,7 @@ use seam_chain::{
 };
 use serde::{Deserialize, Serialize};
 use zcash_keys::address::UnifiedAddress;
-use zcash_protocol::consensus::BlockHeight;
+use zcash_protocol::consensus::{BlockHeight, Parameters};
 
 use crate::{
     memo::{ironwood_receiver, parse_ref},
@@ -178,7 +178,7 @@ pub fn run(args: PayArgs) -> Result<()> {
     let (fee, change) = (unsigned.fee, unsigned.change);
     let mut opening = unsigned.opening.clone();
     eprintln!("proving the payment (Halo 2)");
-    let tx = authorize(unsigned, &wallet.sk, &proving_key())?;
+    let tx = authorize(unsigned, &wallet.sk, &proving_key(), network.params().network_type())?;
     // A payment the statement could not prove is never sent.
     check_payment(network.statement(), &tx, &opening, &payment_ref)?;
     opening.txid = Some(tx.txid().to_string());

@@ -30,7 +30,7 @@ use zcash_primitives::transaction::{
     fees::zip317,
 };
 use zcash_protocol::{
-    consensus::{BlockHeight, Parameters},
+    consensus::{BlockHeight, NetworkType, Parameters},
     memo::MemoBytes,
     value::Zatoshis,
 };
@@ -41,8 +41,15 @@ use crate::{scan::ReceivedNote, witness::Opening};
 /// (Zecured's own constant, so a change of the library's default never changes it silently).
 pub const EXPIRY_DELTA: u32 = 120;
 
-/// The ZIP 317 fee of an Ironwood bundle with `spends` spends and `outputs` outputs: 5,000 zatoshi per logical action,
-/// at least 2, and an Orchard-family bundle has max(spends, outputs) logical actions.
+/// The ZIP 317 fee of an Ironwood bundle at `target_height` using the active marginal fee
+/// (5,000 zatoshi pre-Revision-2, 1,000 zatoshi post-Revision-2) and `GRACE_ACTIONS = 2`.
+pub fn zip317_fee_at<P: Parameters>(params: &P, target_height: BlockHeight, spends: usize, outputs: usize) -> u64 {
+    let marginal = u64::from(zip317::marginal_fee(params, target_height));
+    let grace = zip317::GRACE_ACTIONS as u64;
+    marginal * (spends.max(outputs) as u64).max(grace)
+}
+
+/// Legacy helper assuming pre-Revision-2 5,000 zatoshi marginal fee.
 pub fn zip317_fee(spends: usize, outputs: usize) -> u64 {
     const MARGINAL_FEE: u64 = 5_000;
     const GRACE_ACTIONS: u64 = 2;
@@ -98,8 +105,8 @@ pub fn build_payment<P: Parameters + Clone>(
         .iter()
         .try_fold(0u64, |sum, n| sum.checked_add(n.value()))
         .context("the notes' values overflow")?;
-    let fee_without_change = zip317_fee(inputs.len(), 1);
-    let fee_with_change = zip317_fee(inputs.len(), 2);
+    let fee_without_change = zip317_fee_at(params, target_height, inputs.len(), 1);
+    let fee_with_change = zip317_fee_at(params, target_height, inputs.len(), 2);
     let needed = |fee: u64| value.checked_add(fee).context("the payment's value overflows");
     let (fee, change) = if input_total == needed(fee_without_change)? {
         (fee_without_change, 0)
@@ -152,7 +159,8 @@ pub fn build_payment<P: Parameters + Clone>(
         .map(|i| built.ironwood_meta.spend_action_index(i).context("a spend's action"))
         .collect::<Result<Vec<_>>>()?;
     let payment_action = built.ironwood_meta.output_action_index(0).context("the payment's action")?;
-    let pczt = Creator::build_from_parts(built.pczt_parts).context("the PCZT creator")?;
+    let pczt = Creator::build_from_parts(built.pczt_parts)
+        .map_err(|e| anyhow!("the PCZT creator: {e:?}"))?;
 
     // The payment note's opening, which the PCZT keeps for the prover.
     let output = pczt.ironwood().actions().get(payment_action).context("the payment's action")?.output();
@@ -183,15 +191,21 @@ pub fn proving_key() -> ProvingKey {
 
 /// Proves the payment (Halo 2), signs its spends with the wallet's key and extracts the final transaction, whose
 /// proofs and signatures the extractor verifies.
-pub fn authorize(unsigned: UnsignedPayment, sk: &SpendingKey, pk: &ProvingKey) -> Result<Transaction> {
+pub fn authorize(
+    unsigned: UnsignedPayment,
+    sk: &SpendingKey,
+    pk: &ProvingKey,
+    network_type: NetworkType,
+) -> Result<Transaction> {
     let pczt = IoFinalizer::new(unsigned.pczt)
         .finalize_io(rand::rng())
         .map_err(|e| anyhow!("IO finalizer: {e:?}"))?;
     let pczt = Prover::new(pczt)
+        .map_err(|e| anyhow!("prover: {e:?}"))?
         .create_ironwood_proof(rand::rng(), pk)
         .map_err(|e| anyhow!("Ironwood prover: {e:?}"))?
         .finish();
-    let mut signer = Signer::new(pczt).map_err(|e| anyhow!("signer: {e:?}"))?;
+    let mut signer = Signer::new(pczt, network_type).map_err(|e| anyhow!("signer: {e:?}"))?;
     let ask = SpendAuthorizingKey::from(sk);
     for i in &unsigned.spend_action_indices {
         signer.sign_ironwood(rand::rng(), *i, &ask).map_err(|e| anyhow!("sign a spend: {e:?}"))?;
@@ -325,19 +339,30 @@ mod tests {
         let (note, anchor) = wallet_note(&fvk, 1_000_000);
         let recipient = Address::from_raw_address_bytes(&fixture_receiver()).unwrap();
         let payment_ref = fixture_payment_ref();
-        // Testnet, in NU7's epoch: a v6 transaction.
+        // Testnet, in NU7's epoch (post-ZIP-317 Revision 2 marginal fee = 1,000 zatoshi -> 2,000 min fee).
         let target = BlockHeight::from_u32(4_500_001);
         let unsigned =
             build_payment(&Params::TestNetwork, target, &fvk, anchor, &[&note], recipient, 250_000, &payment_ref)
                 .unwrap();
-        assert_eq!((unsigned.fee, unsigned.change), (10_000, 740_000));
+        assert_eq!((unsigned.fee, unsigned.change), (2_000, 748_000));
         let opening = unsigned.opening.clone();
         assert_eq!((opening.receiver, opening.value, opening.txid.clone()), (fixture_receiver(), 250_000, None));
 
-        let tx = authorize(unsigned, &sk, &proving_key()).unwrap();
+        let pk = proving_key();
+        let tx = authorize(unsigned, &sk, &pk, NetworkType::Test).unwrap();
         check_payment(&TESTNET, &tx, &opening, &payment_ref).unwrap();
         assert_eq!(u32::from(tx.expiry_height()), 4_500_001 + EXPIRY_DELTA);
         assert!(!serialize(&tx).unwrap().is_empty());
+
+        // Testnet, in NU8's epoch (4,760,000): proves NU8 Ironwood-only payment builds, authorizes, and checks cleanly.
+        let nu8_target = BlockHeight::from_u32(4_760_000);
+        let nu8_unsigned =
+            build_payment(&Params::TestNetwork, nu8_target, &fvk, anchor, &[&note], recipient, 250_000, &payment_ref)
+                .unwrap();
+        let nu8_opening = nu8_unsigned.opening.clone();
+        let nu8_tx = authorize(nu8_unsigned, &sk, &pk, NetworkType::Test).unwrap();
+        check_payment(&TESTNET, &nu8_tx, &nu8_opening, &payment_ref).unwrap();
+        assert_eq!(u32::from(nu8_tx.consensus_branch_id()), seam_payment::NU8_BRANCH_ID);
 
         let receiver = FullViewingKey::from(&SpendingKey::from_bytes(FIXTURE_RECEIVER_SPENDING_KEY).unwrap());
         let found = find_payments(&tx, &receiver).unwrap();

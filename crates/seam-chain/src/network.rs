@@ -7,7 +7,7 @@
 use std::fmt;
 
 use anyhow::{Result, bail};
-use seam_payment::{NU6_3_BRANCH_ID, NU7_BRANCH_ID};
+use seam_payment::{NU6_3_BRANCH_ID, NU7_BRANCH_ID, NU8_BRANCH_ID};
 use serde::{Deserialize, Serialize};
 use zcash_protocol::consensus::Network;
 
@@ -35,16 +35,21 @@ impl Epoch {
     }
 }
 
-/// Testnet: NU7 activated at 4,465,026 (zcash_protocol's height).
-const TESTNET_EPOCHS: &[Epoch] = &[Epoch {
-    branch_id: NU7_BRANCH_ID,
-    activation: 4_465_026,
-    next_activation: None,
-}];
+/// Testnet: NU7 activated at 4,465,026; NU8 activated at 4,726,000 (ZIP 280).
+const TESTNET_EPOCHS: &[Epoch] = &[
+    Epoch {
+        branch_id: NU7_BRANCH_ID,
+        activation: 4_465_026,
+        next_activation: Some(4_726_000),
+    },
+    Epoch {
+        branch_id: NU8_BRANCH_ID,
+        activation: 4_726_000,
+        next_activation: None,
+    },
+];
 
-/// Mainnet: the Ironwood pool exists since NU6.3 at 3,428,143 (zcash_protocol's height); NU7 activates at 3,543,405
-/// (ZIP 259 and Zebra 7.0.0, the height `contracts/config/relay-mainnet.json` uses; zcash_protocol =0.11.0-pre.0 has
-/// none yet).
+/// Mainnet: NU6.3 at 3,428,143; NU7 at 3,543,405 (ZIP 259); NU8 at 3,685,000 (ZIP 280).
 const MAINNET_EPOCHS: &[Epoch] = &[
     Epoch {
         branch_id: NU6_3_BRANCH_ID,
@@ -54,6 +59,11 @@ const MAINNET_EPOCHS: &[Epoch] = &[
     Epoch {
         branch_id: NU7_BRANCH_ID,
         activation: 3_543_405,
+        next_activation: Some(3_685_000),
+    },
+    Epoch {
+        branch_id: NU8_BRANCH_ID,
+        activation: 3_685_000,
         next_activation: None,
     },
 ];
@@ -139,8 +149,10 @@ mod tests {
     fn the_epochs_are_the_networks() {
         let height = |n: Network, nu| n.activation_height(nu).map(u32::from);
         assert_eq!(height(Network::TestNetwork, NetworkUpgrade::Nu7), Some(TESTNET_EPOCHS[0].activation));
+        assert_eq!(height(Network::TestNetwork, NetworkUpgrade::Nu8), Some(TESTNET_EPOCHS[1].activation));
         assert_eq!(height(Network::MainNetwork, NetworkUpgrade::Nu6_3), Some(MAINNET_EPOCHS[0].activation));
-        assert_eq!(height(Network::MainNetwork, NetworkUpgrade::Nu7), None);
+        assert_eq!(height(Network::MainNetwork, NetworkUpgrade::Nu7), Some(MAINNET_EPOCHS[1].activation));
+        assert_eq!(height(Network::MainNetwork, NetworkUpgrade::Nu8), Some(MAINNET_EPOCHS[2].activation));
 
         // Each epoch is one the network's statement allows, and they follow each other.
         for net in [ZcashNetwork::Testnet, ZcashNetwork::Mainnet] {
@@ -158,12 +170,15 @@ mod tests {
         let t = ZcashNetwork::Testnet;
         assert_eq!(t.epoch(4_465_026).unwrap().branch_id, NU7_BRANCH_ID);
         assert_eq!(t.epoch(4_488_560).unwrap().activation, 4_465_026);
+        assert_eq!(t.epoch(4_726_000).unwrap().branch_id, NU8_BRANCH_ID);
+        assert_eq!(t.epoch(4_758_582).unwrap().activation, 4_726_000);
         // Testnet's NU6.3 epoch is not one the Testnet statement proves.
         assert!(t.epoch(4_465_025).is_err());
         let m = ZcashNetwork::Mainnet;
         assert_eq!(m.epoch(3_428_143).unwrap().branch_id, NU6_3_BRANCH_ID);
         assert_eq!(m.epoch(3_543_404).unwrap().branch_id, NU6_3_BRANCH_ID);
         assert_eq!(m.epoch(3_543_405).unwrap().branch_id, NU7_BRANCH_ID);
+        assert_eq!(m.epoch(3_685_000).unwrap().branch_id, NU8_BRANCH_ID);
         // Mainnet's NU6.2 epoch has no Ironwood pool.
         assert!(m.epoch(3_428_142).is_err());
     }
